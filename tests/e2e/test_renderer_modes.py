@@ -38,29 +38,21 @@ def test_json_mode_emits_valid_ndjson(cli_runner: CliRunner) -> None:
             assert not missing, f"{kind!r} missing keys {missing}"
 
 
-def test_json_mode_stdout_is_mostly_ndjson(cli_runner: CliRunner) -> None:
-    """Stdout under --json should be NDJSON.
-
-    KNOWN ISSUE: `do_cmd` currently emits `[auth: …]` via plain click.echo
-    even under --json. This is a contract violation worth fixing; for now we
-    assert the leak is bounded (≤ 1 non-JSON line) and named so a future
-    fix flips the assertion to strict purity.
-    """
+def test_json_mode_stdout_is_ndjson(cli_runner: CliRunner) -> None:
     r = cli_runner.run("do", "--json", "task")
-    assert r.returncode == 0
-    non_json: list[str] = []
+    assert r.returncode == 0, r.output
+    assert r.stdout.strip()
     for line in r.stdout.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            json.loads(line)
-        except json.JSONDecodeError:
-            non_json.append(line)
-    # Permit only the documented auth leak; anything else is a regression.
-    assert len(non_json) <= 1, f"unexpected non-JSON stdout lines: {non_json}"
-    if non_json:
-        assert "auth:" in non_json[0], non_json
+        json.loads(line)
+    assert "[auth:" in r.stderr
+
+
+def test_chat_json_startup_is_ndjson(cli_runner: CliRunner) -> None:
+    r = cli_runner.run("chat", "--json", stdin="")
+    assert r.returncode == 0, r.output
+    events = [json.loads(line) for line in r.stdout.splitlines()]
+    assert events[0]["type"] == "banner"
+    assert "[auth:" in r.stderr
 
 
 def test_plain_mode_does_not_emit_ndjson(cli_runner: CliRunner) -> None:

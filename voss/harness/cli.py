@@ -2140,7 +2140,7 @@ def do_cmd(
     )
 
     renderer.banner(model=cfg.default_model, cwd=cwd, git_status=_git_status(cwd))
-    click.echo(f"  [auth: {res.source} — {res.detail}]")
+    click.echo(f"  [auth: {res.source} — {res.detail}]", err=json_mode)
     renderer.show_user(text)
 
     run_turn = _resolve_run_turn(cwd)
@@ -2490,9 +2490,9 @@ def _run_repl(
     renderer.banner(model=cfg.default_model, cwd=cwd, git_status=git_status)
 
     if auth_detail:
-        click.echo(f"  [auth: {auth_detail}]")
+        click.echo(f"  [auth: {auth_detail}]", err=json_mode)
     if record.turns:
-        click.echo(f"resumed: {record.name} ({len(record.turns)} prior turns)")
+        click.echo(f"resumed: {record.name} ({len(record.turns)} prior turns)", err=json_mode)
 
     # D-04: non-blocking drift hint. T-M2-22: wrap in try/except so a
     # malformed frontmatter can never crash REPL boot.
@@ -2504,15 +2504,16 @@ def _run_repl(
         else:
             if drift.is_stale:
                 click.echo(
-                    f"  cognition stale ({drift.reason}) — /analyze to refresh"
+                    f"  cognition stale ({drift.reason}) — /analyze to refresh", err=json_mode
                 )
 
     try:
         while True:
             try:
-                line = input(_repl_prompt())
+                line = input("" if json_mode else _repl_prompt())
             except (EOFError, KeyboardInterrupt):
-                click.echo()
+                if not json_mode:
+                    click.echo()
                 try:
                     conventions.run_on_clean_exit(
                         ctx,

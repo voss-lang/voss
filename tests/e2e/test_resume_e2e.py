@@ -60,3 +60,13 @@ def test_resume_missing_id_exits_1(cli_runner: CliRunner) -> None:
     r = cli_runner.run("resume", "deadbeef", stdin="/exit\n", timeout=10.0)
     assert r.returncode == 1, r.output
     assert "resume failed" in r.stderr.lower(), r.stderr
+
+
+def test_resume_json_keeps_session_notice_off_stdout(cli_runner: CliRunner) -> None:
+    sid = "abcdef123457"
+    _seed_session(cli_runner.project_root, sid, turns=[{"role": "user", "content": "first task"}])
+    r = cli_runner.run("resume", "--json", sid, stdin="")
+    assert r.returncode == 0, r.output
+    assert "resumed: round-trip" in r.stderr
+    events = [json.loads(line) for line in r.stdout.splitlines()]
+    assert events[0]["type"] == "banner"
